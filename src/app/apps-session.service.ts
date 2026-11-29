@@ -6,26 +6,29 @@ export const catalogOrigin = localHosts.includes(location.hostname)
   ? ''
   : 'https://noah-platform.dandy-cheng.com';
 
+export type AppsPermission = 'apps-management' | 'permissions-manage';
+
 @Injectable({ providedIn: 'root' })
 export class AppsSessionService {
   private readonly status = signal<'loading' | 'login' | 'ready' | 'forbidden' | 'error'>('loading');
   private readonly name = signal('');
   private authOrigin = '';
   private csrfToken = '';
+  private requiredPermission: AppsPermission = 'apps-management';
+  private loadSequence = 0;
 
   readonly state = this.status.asReadonly();
   readonly displayName = this.name.asReadonly();
 
-  constructor() {
-    void this.load();
-  }
-
-  async load(): Promise<void> {
+  async load(permission = this.requiredPermission): Promise<void> {
+    const loadId = ++this.loadSequence;
+    this.requiredPermission = permission;
     this.status.set('loading');
     try {
       const response = await fetch(`${catalogOrigin}/api/apps/login-config`);
       if (!response.ok) throw new Error();
       const configuration = await response.json() as { authOrigin: string; appsOrigin: string };
+      if (loadId !== this.loadSequence) return;
       const appUrl = new URL(configuration.appsOrigin);
       if (localHosts.includes(location.hostname) && localHosts.includes(appUrl.hostname) &&
           appUrl.origin !== location.origin) {
@@ -36,9 +39,9 @@ export class AppsSessionService {
         return;
       }
       this.authOrigin = localHosts.includes(location.hostname) ? '' : new URL(configuration.authOrigin).origin;
-      await this.refresh();
+      await this.refresh(loadId);
     } catch {
-      this.status.set('error');
+      if (loadId === this.loadSequence) this.status.set('error');
     }
   }
 
@@ -77,17 +80,23 @@ export class AppsSessionService {
     }
   }
 
-  private async refresh(): Promise<void> {
+  private async refresh(loadId = this.loadSequence): Promise<void> {
     const response = await fetch(`${this.authOrigin}/api/apps/session`, {
       credentials: 'include',
       cache: 'no-store',
     });
+    if (loadId !== this.loadSequence) return;
     if (response.status === 401 || response.status === 403) {
       this.setState(response.status === 401 ? 'login' : 'forbidden');
       return;
     }
     if (!response.ok) throw new Error();
-    const session = await response.json() as { displayName: string; csrfToken: string };
+    const session = await response.json() as { displayName: string; csrfToken: string; permissions?: string[] };
+    if (loadId !== this.loadSequence) return;
+    if (!session.permissions?.includes(this.requiredPermission)) {
+      this.setState('forbidden');
+      return;
+    }
     this.csrfToken = session.csrfToken;
     this.name.set(session.displayName);
     this.status.set('ready');

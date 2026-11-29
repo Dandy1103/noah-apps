@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { signedIn } from './require-session';
+import { createSessionCheck } from '@dandy1103/common';
+
+const signedIn = createSessionCheck({ redirectOnNetworkError: true, requestOptions: {} });
 
 @Component({
   selector: 'app-root',

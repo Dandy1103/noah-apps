@@ -60,6 +60,7 @@ function launch(command, args, cwd) {
 
 function listenForShellReload() {
   const clients = new Set();
+  const latestEvents = new Map();
   const server = createServer((request, response) => {
     response.setHeader('Access-Control-Allow-Origin', '*');
     response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -80,12 +81,19 @@ function listenForShellReload() {
         Connection: 'keep-alive',
       });
       response.write(':\n\n');
+      for (const event of latestEvents.values()) response.write(event);
       clients.add(response);
-      request.on('close', () => clients.delete(response));
+      response.on('close', () => clients.delete(response));
       return;
     }
-    if (request.method === 'POST' && request.url === '/reload') {
-      tellClients();
+    if (request.method === 'POST' && request.url?.startsWith('/reload?')) {
+      const app = new URLSearchParams(request.url.slice('/reload?'.length)).get('app');
+      if (!app || !/^[a-z][a-z0-9-]*$/.test(app)) {
+        response.writeHead(400);
+        response.end();
+        return;
+      }
+      tellClients(app);
       response.writeHead(204);
       response.end();
       return;
@@ -94,8 +102,10 @@ function listenForShellReload() {
     response.end();
   });
 
-  function tellClients() {
-    for (const client of clients) client.write('event: reload\ndata: rebuild\n\n');
+  function tellClients(app) {
+    const event = `event: reload\ndata: ${JSON.stringify({ app, rebuiltAt: Date.now() })}\n\n`;
+    latestEvents.set(app, event);
+    for (const client of clients) client.write(event);
   }
 
   return new Promise((resolve) => {
@@ -103,19 +113,22 @@ function listenForShellReload() {
       if (error.code === 'EADDRINUSE') resolve(postShellReload);
       else throw error;
     });
-    server.listen(reloadPort, '127.0.0.1', () => resolve(tellClients));
+    server.listen(reloadPort, '127.0.0.1', () => resolve(() => tellClients(route)));
   });
 }
 
 function postShellReload() {
-  fetch(`http://127.0.0.1:${reloadPort}/reload`, { method: 'POST' }).catch(() => {});
+  fetch(`http://127.0.0.1:${reloadPort}/reload?app=${encodeURIComponent(route)}`, { method: 'POST' }).catch(() => {});
 }
 
 function watchRebuild(reload) {
   let text = '';
   let waiting = false;
+  let federation = false;
+  let built = false;
+  const federationDone = 'Done!';
   const completedMarkers = [
-    'Done!',
+    federationDone,
     'Application bundle generation complete.',
     'Browser application bundle generation complete.',
     'Compiled successfully.',
@@ -127,6 +140,7 @@ function watchRebuild(reload) {
   ];
   return (chunk) => {
     text += chunk.toString();
+    federation ||= text.includes('Building federation artefacts');
     if (text.length > 8000) text = text.slice(-8000);
     const failed = failedMarkers
       .map((marker) => ({ marker, index: text.indexOf(marker) }))
@@ -139,12 +153,18 @@ function watchRebuild(reload) {
     if (failed && (!completed || failed.index < completed.index)) {
       text = text.slice(failed.index + failed.marker.length);
     }
-    const nextCompleted = completedMarkers
+    // Angular reports completion before Native Federation publishes the rebuilt routes.
+    const markers = federation && built ? [federationDone] : completedMarkers;
+    const nextCompleted = markers
       .map((marker) => ({ marker, index: text.indexOf(marker) }))
       .filter(({ index }) => index >= 0)
       .sort((left, right) => left.index - right.index)[0];
     if (!nextCompleted) return;
     text = text.slice(nextCompleted.index + nextCompleted.marker.length);
+    if (!built) {
+      built = true;
+      return;
+    }
     if (waiting) return;
     waiting = true;
     setTimeout(() => {
@@ -195,25 +215,39 @@ if (shellAlreadyUp) {
   console.log('Shell 還沒開，一起啟動。');
 }
 
-launchApp(reloadShell);
-if (!shellAlreadyUp) launch('npm', localUi ? ['run', 'start:ui-local'] : ['start'], shellRoot);
+let remoteReady = false;
+launchApp(() => {
+  if (remoteReady) reloadShell();
+});
 
-const started = Date.now();
-const timer = setInterval(async () => {
-  if (stopping) {
-    clearInterval(timer);
-    return;
+async function waitUntilReady(probe) {
+  const deadline = Date.now() + 180000;
+  while (!stopping && Date.now() < deadline) {
+    if (await probe()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  const remoteUp = await portOpen(remotePort);
-  const shellUp = await portOpen(4200);
-  if (!remoteUp || !shellUp) {
-    if (Date.now() - started > 180000) {
-      clearInterval(timer);
-      console.log(`還在編譯。好了之後開 ${url}`);
-    }
-    return;
+  return false;
+}
+
+function remoteEntryReady() {
+  return fetch(`http://localhost:${remotePort}/remoteEntry.json`, {
+    signal: AbortSignal.timeout(1000),
+  }).then(async (response) => response.ok && (await response.json()).exposes?.length > 0)
+    .catch(() => false);
+}
+
+if (await waitUntilReady(remoteEntryReady)) {
+  remoteReady = true;
+  if (await portOpen(4200)) {
+    reloadShell();
+  } else {
+    launch('npm', localUi ? ['run', 'start:ui-local'] : ['start'], shellRoot);
   }
-  clearInterval(timer);
+}
+
+if (remoteReady && await waitUntilReady(() => portOpen(4200))) {
   console.log(`開 ${url}`);
   if (process.platform === 'darwin' && !noOpen) spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
-}, 1000);
+} else if (!stopping) {
+  console.log(`還在編譯。好了之後開 ${url}`);
+}
