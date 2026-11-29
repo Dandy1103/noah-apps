@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "ng": "ng",
-    "start": "node scripts/dev.mjs apps 4307",
+    "start": "node ../noah-dev/scripts/dev.mjs apps",
     "build": "ng build",
     "new-app": "node scripts/new-app.mjs"
   },
@@ -17,8 +17,8 @@
     "@angular/forms": "^17.3.0",
     "@angular/platform-browser": "^17.3.0",
     "@angular/router": "^17.3.0",
-    "@dandy1103/common": "^0.1.0",
-    "@dandy1103/ui": "0.1.22",
+    "@dandy1103/common": "0.1.3",
+    "@dandy1103/ui": "0.1.55",
     "es-module-shims": "^1.5.12",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

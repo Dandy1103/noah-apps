@@ -5,7 +5,7 @@ module.exports = withNativeFederation({
   name: 'noah-apps',
 
   exposes: {
-    './routes': './src/app/remote.routes.ts',
+    './routes': './src/app/app.routes.ts',
   },
 
   shared: {
@@ -13,6 +13,7 @@ module.exports = withNativeFederation({
   },
 
   skip: [
+    '@dandy1103/ui/document-preview',
     'rxjs/ajax',
     'rxjs/fetch',
     'rxjs/testing',
