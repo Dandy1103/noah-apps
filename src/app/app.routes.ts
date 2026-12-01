@@ -3,9 +3,9 @@ import { Router, type ResolveFn, type Routes } from '@angular/router';
 import { createNoahRemoteRoutes } from '@dandy1103/ui';
 import { createSessionCheck } from '@dandy1103/common';
 import { AppsSessionService, type AppsPermission } from './apps-session.service';
-import { NavigationComponent } from './features/navigation/navigation.component';
-import { SystemsComponent } from './features/systems/systems.component';
-import { PermissionsComponent } from './features/permissions/permissions.component';
+import { NavigationComponent } from './pages/navigation/navigation.component';
+import { SystemsComponent } from './pages/systems/systems.component';
+import { PermissionsComponent } from './pages/permissions/permissions.component';
 
 const requireSession = createSessionCheck();
 

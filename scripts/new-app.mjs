@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stdin as input, stdout as output } from 'node:process';
@@ -40,7 +40,6 @@ const product = title;
 
 console.log(`建立 ${name}，畫面名稱 ${title}，port ${port}`);
 writeProject(target, { name, title, product, port });
-copyAssets(target);
 registerApp(name, title);
 await registerRemote(name, title);
 run('npm', ['install'], target);
@@ -57,7 +56,7 @@ if (!localOnly) {
 addWorkspaceFolder(name);
 console.log(`完成。資料夾在 ${target}`);
 console.log(localOnly ? '這次沒有建立 GitHub 倉庫。' : `倉庫在 https://github.com/Dandy1103/${name}`);
-console.log(`啟動：cd "${target}" 然後 npm start，開 http://localhost:${port}/`);
+console.log('請依 noah-dev README 新增 remote，完成後從 Shell 開啟。');
 
 function ask(question) {
   const rl = createInterface({ input, output });
@@ -78,12 +77,6 @@ function nextPort() {
   return max + 1;
 }
 
-function copyAssets(target) {
-  mkdirSync(join(target, 'src', 'assets', 'images'), { recursive: true });
-  copyFileSync(join(appsRoot, 'src', 'favicon.ico'), join(target, 'src', 'favicon.ico'));
-  copyFileSync(join(appsRoot, 'src', 'assets', 'images', 'logo.png'), join(target, 'src', 'assets', 'images', 'logo.png'));
-}
-
 async function registerRemote(repo, label) {
   try {
     const response = await fetch('http://127.0.0.1:3002/api/apps/systems', {
@@ -102,11 +95,14 @@ async function registerRemote(repo, label) {
 }
 
 function registerApp(repo, label) {
-  const catalogPath = join(appsRoot, 'src', 'app', 'catalog.ts');
-  const text = readFileSync(catalogPath, 'utf8');
+  const storePath = join(appsRoot, 'src', 'app', 'core', 'systems.store.ts');
+  const text = readFileSync(storePath, 'utf8');
   if (text.includes(`repo: '${repo}'`)) return;
   const line = `  { name: '${label}', repo: '${repo}', url: '', audience: '尚未開放', online: false },\n`;
-  writeFileSync(catalogPath, text.replace(/\r?\n\];\s*$/, `\n${line}];\n`));
+  writeFileSync(storePath, text.replace(
+    /(const BACKUP_SYSTEMS: ManagedSystem\[\] = \[[\s\S]*?)(\];)/,
+    `$1${line}$2`,
+  ));
 }
 
 function addWorkspaceFolder(repo) {
@@ -149,10 +145,8 @@ function writeProject(target, project) {
     'tsconfig.json': tsconfig(),
     'tsconfig.app.json': tsconfigApp(),
     '.gitignore': gitignore(),
+    '.npmrc': '@dandy1103:registry=https://npm.pkg.github.com\n',
     'README.md': readme(project),
-    'Dockerfile': dockerfile(project),
-    '.dockerignore': dockerignore(),
-    'server/index.mjs': staticServer(project),
     'src/index.html': indexHtml(project),
     'src/main.ts': mainTs(),
     'src/styles.scss': styles(),
@@ -162,9 +156,8 @@ function writeProject(target, project) {
     'src/app/app.routes.ts': routes(),
     'src/app/app.component.ts': appComponent(),
     'src/app/app.component.html': appHtml(),
-    'src/app/shared/table/table.component.ts': tableTs(),
-    'src/app/features/home/home.component.ts': homeTs(),
-    'src/app/features/home/home.component.html': homeHtml(project),
+    'src/app/pages/home/home.component.ts': homeTs(),
+    'src/app/pages/home/home.component.html': homeHtml(project),
   };
   for (const [file, contents] of Object.entries(files)) {
     const full = join(target, file);
@@ -225,7 +218,6 @@ function angularJson(project) {
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "assets": ["src/favicon.ico", "src/assets"],
             "styles": ["src/styles.scss"],
             "scripts": []
           },
@@ -332,89 +324,9 @@ function readme(project) {
 
 ${project.title}。
 
-\`\`\`bash
-npm install
-npm start
-\`\`\`
-
-開啟 http://localhost:${project.port}/
+先依 [Noah Dev](https://github.com/Dandy1103/noah-dev#新增或調整-remote) 的說明新增 remote，再從 Shell 開啟。
 
 \`main\` 是穩定版，\`develop\` 是開發分支。
-`;
-}
-
-function dockerfile(project) {
-  return `FROM node:22-bookworm-slim AS build
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
-COPY angular.json tsconfig.json tsconfig.app.json ./
-COPY src ./src
-RUN npm run build
-
-FROM node:22-bookworm-slim
-WORKDIR /app
-ENV NODE_ENV=production
-COPY server ./server
-COPY --from=build /app/dist/${project.name} ./dist/${project.name}
-USER node
-CMD ["node", "server/index.mjs"]
-`;
-}
-
-function dockerignore() {
-  return `node_modules
-dist
-.git
-.angular
-.env
-.env.*
-`;
-}
-
-function staticServer(project) {
-  return `import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, join, resolve, sep } from 'node:path';
-
-const port = Number(process.env.PORT || 8080);
-const browserDir = resolve(import.meta.dirname, '..', 'dist', '${project.name}', 'browser');
-const types = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.txt': 'text/plain; charset=utf-8',
-  '.woff2': 'font/woff2',
-};
-
-const server = createServer((request, response) => {
-  const url = new URL(request.url || '/', 'http://localhost');
-  const relative = decodeURIComponent(url.pathname).replace(/^\\/+/, '');
-  const requested = resolve(browserDir, relative);
-  const inside = requested === browserDir || requested.startsWith(\`\${browserDir}\${sep}\`);
-  const file = inside && existsSync(requested) && statSync(requested).isFile()
-    ? requested
-    : join(browserDir, 'index.html');
-  if (!existsSync(file)) {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('找不到。');
-    return;
-  }
-  const isIndex = file === join(browserDir, 'index.html');
-  response.writeHead(200, {
-    'Content-Type': types[extname(file)] || 'application/octet-stream',
-    'Cache-Control': isIndex ? 'no-store' : 'public, max-age=31536000',
-  });
-  createReadStream(file).pipe(response);
-});
-
-server.listen(port, '0.0.0.0', () => {
-  console.log('${project.title}在 http://0.0.0.0:' + port);
-});
 `;
 }
 
@@ -426,7 +338,6 @@ function indexHtml(project) {
   <title>${project.title}</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
   <app-root></app-root>
@@ -548,7 +459,7 @@ export async function signedIn(): Promise<boolean> {
 
 function routes() {
   return `import { Routes } from '@angular/router';
-import { HomeComponent } from './features/home/home.component';
+import { HomeComponent } from './pages/home/home.component';
 import { requireSession } from './require-session';
 
 export const routes: Routes = [
@@ -588,18 +499,6 @@ function appHtml() {
   return `@if (shellReady()) {
   <router-outlet />
 }
-`;
-}
-
-function tableTs() {
-  return `import { Component } from '@angular/core';
-
-@Component({
-  selector: 'app-table',
-  standalone: true,
-  template: '<div class="data-table"><ng-content /></div>',
-})
-export class TableComponent {}
 `;
 }
 

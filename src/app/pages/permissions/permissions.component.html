@@ -1,0 +1,83 @@
+<noah-page-heading title="權限管理" [breadcrumbs]="[{ label: '首頁', href: portalHome }, { label: '權限管理' }]" />
+<p class="noah-status-line" role="status">{{ status() }}</p>
+<div class="u-flex u-justify-end u-gap-md u-mt-md u-mb-md">
+  <noah-input class="u-flex-1 u-max-w-form" label="搜尋帳號" placeholder="姓名或電子郵件" [value]="search()" (input)="updateAccountSearch($event)" />
+</div>
+<div class="noah-panel u-p-0">
+  <table class="noah-data-table">
+    <thead>
+      <tr>
+        <th scope="col">帳號</th>
+        <th scope="col">目前權限</th>
+        <th scope="col">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (account of filteredAccounts(); track account.id) {
+        <tr>
+          <th scope="row">
+            <span class="u-block">{{ account.name }}</span>
+            <span class="u-block u-text-secondary u-text-sm">{{ account.email }}</span>
+          </th>
+          <td>
+            @if (account.admin) {
+              <span class="noah-chip">平台管理員 · 預設擁有所有權限</span>
+            } @else if (account.permissions.length) {
+              @for (permission of account.permissions; track permission) {
+                <span class="noah-chip">{{ permissionLabel(permission) }}</span>
+              }
+            } @else {
+              <span class="u-text-secondary u-text-sm">尚未設定</span>
+            }
+          </td>
+          <td>
+            @if ((!account.admin || isAdmin()) && account.id !== currentAccountId()) {
+              <noah-button message="編輯權限" variant="secondary" (click)="startPermissionEdit(account)" [disabled]="isSaving()" />
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" colspan="3">{{ search() ? '找不到符合的帳號' : '目前沒有帳號資料' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<noah-dialog
+  [open]="!!selectedAccount()"
+  mode="content"
+  eyebrow="權限管理"
+  title="編輯權限"
+  [closeOnBackdrop]="!isSaving()"
+  (closed)="closePermissionEdit()">
+  @if (selectedAccount(); as account) {
+    <p noahDialogSubtitle>{{ account.name }} · {{ account.email }}</p>
+    <p class="u-m-0 u-mb-md u-text-secondary u-text-sm">勾選此帳號可使用的管理功能；一般公告和公告申請維持公開。</p>
+    @if (isAdmin()) {
+      <label class="noah-option-card noah-option-card--framed">
+        <input type="checkbox" [checked]="editingAdmin()" [disabled]="isSaving()" (change)="toggleAdmin($event)" />
+        <span>平台管理員</span>
+        <small>平台管理員預設擁有所有權限，並可授予權限管理能力。</small>
+      </label>
+    }
+    <div class="noah-option-grid">
+      @for (permission of definitions(); track permission.key) {
+        <label class="noah-option-card">
+          <input
+            type="checkbox"
+            [checked]="editingPermissions().includes(permission.key)"
+            [disabled]="isSaving() || editingAdmin() || (permission.adminOnly && !isAdmin())"
+            (change)="togglePermission(permission.key, $event)" />
+          <span>{{ permission.label }}</span>
+          <small>{{ permission.description }}</small>
+        </label>
+      }
+    </div>
+    <div noahDialogActions>
+      <noah-button message="取消" variant="secondary" (click)="closePermissionEdit()" [disabled]="isSaving()" />
+      <noah-button message="儲存" (click)="saveAccountPermissions()" [disabled]="isSaving()" />
+    </div>
+  }
+</noah-dialog>
