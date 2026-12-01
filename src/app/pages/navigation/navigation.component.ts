@@ -16,8 +16,8 @@ import {
   ViewChild,
 } from '@angular/core';
 import { ToastService } from '@dandy1103/common';
-import type { DraftGroup, DraftLink, DraftSection } from '../../core/navigation.model';
-import { NavigationStore } from '../../core/navigation.store';
+import type { DraftGroup, DraftLink, DraftSection } from './navigation.model';
+import { NavigationStore } from './navigation.store';
 
 type InlineEdit =
   | { field: DraftSection; title: string }

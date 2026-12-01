@@ -3,7 +3,7 @@ import { OperationLoadingService } from '@dandy1103/common';
 import {
   type AccountPermission,
   type PermissionDefinition,
-} from './apps-catalog-api.service';
+} from '../../core/apps-catalog-api.service';
 import { PermissionsApiService } from './permissions-api.service';
 import type { PermissionsOperationResult } from './permissions.model';
 

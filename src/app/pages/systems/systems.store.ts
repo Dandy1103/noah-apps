@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { OperationLoadingService } from '@dandy1103/common';
-import { AppsCatalogApiService, type ManagedSystem } from './apps-catalog-api.service';
+import { AppsCatalogApiService, type ManagedSystem } from '../../core/apps-catalog-api.service';
 import { SystemsApiService } from './systems-api.service';
 import type { SystemsOperationResult } from './systems.model';
 

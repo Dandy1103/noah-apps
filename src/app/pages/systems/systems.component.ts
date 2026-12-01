@@ -8,7 +8,7 @@ import {
 import { Component, inject } from '@angular/core';
 import { ToastService } from '@dandy1103/common';
 import type { ManagedSystem } from '../../core/apps-catalog-api.service';
-import { SystemsStore } from '../../core/systems.store';
+import { SystemsStore } from './systems.store';
 
 @Component({
   selector: 'app-systems',

@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { AppsSessionService } from '../apps-session.service';
+import { AppsSessionService } from './apps-session.service';
 
 export interface ManagedSystem {
   name: string;

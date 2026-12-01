@@ -2,41 +2,41 @@ import { inject, Injectable } from '@angular/core';
 import {
   AppsCatalogApiService,
   type AppCatalog,
-  type NavGroupRecord,
-} from './apps-catalog-api.service';
+  type ManagedSystem,
+} from '../../core/apps-catalog-api.service';
 
-export interface NavigationCatalogSuccess {
+export interface SystemsCatalogSuccess {
   ok: true;
   catalog: AppCatalog;
 }
 
-export interface NavigationCatalogFailure {
+export interface SystemsCatalogFailure {
   ok: false;
   aborted: boolean;
   message: string;
 }
 
-export type NavigationCatalogResult = NavigationCatalogSuccess | NavigationCatalogFailure;
+export type SystemsCatalogResult = SystemsCatalogSuccess | SystemsCatalogFailure;
 
 @Injectable({ providedIn: 'root' })
-export class NavigationApiService {
+export class SystemsApiService {
   private readonly appsCatalogApi = inject(AppsCatalogApiService);
 
-  loadNavigationCatalog(signal?: AbortSignal): Promise<NavigationCatalogResult> {
+  loadSystemsCatalog(signal?: AbortSignal): Promise<SystemsCatalogResult> {
     return this.runCatalogRequest(() => this.appsCatalogApi.loadManagedCatalog(signal), signal);
   }
 
-  saveNavigationGroups(
-    groups: NavGroupRecord[],
+  saveManagedSystems(
+    systems: ManagedSystem[],
     signal?: AbortSignal,
-  ): Promise<NavigationCatalogResult> {
-    return this.runCatalogRequest(() => this.appsCatalogApi.saveNavigationGroups(groups, signal), signal);
+  ): Promise<SystemsCatalogResult> {
+    return this.runCatalogRequest(() => this.appsCatalogApi.saveManagedSystems(systems, signal), signal);
   }
 
   private async runCatalogRequest(
     request: () => Promise<AppCatalog>,
     signal?: AbortSignal,
-  ): Promise<NavigationCatalogResult> {
+  ): Promise<SystemsCatalogResult> {
     if (signal?.aborted) {
       return { ok: false, aborted: true, message: '已取消。' };
     }

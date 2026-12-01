@@ -7,7 +7,7 @@ import {
 import { Component, computed, inject, signal } from '@angular/core';
 import { ToastService } from '@dandy1103/common';
 import type { AccountPermission } from '../../core/apps-catalog-api.service';
-import { PermissionsStore } from '../../core/permissions.store';
+import { PermissionsStore } from './permissions.store';
 
 @Component({
   selector: 'app-permissions',

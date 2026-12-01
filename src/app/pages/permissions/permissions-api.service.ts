@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import {
   AppsCatalogApiService,
   type AppPermissions,
-} from './apps-catalog-api.service';
+} from '../../core/apps-catalog-api.service';
 import type { AccountPermissionUpdate } from './permissions.model';
 
 export interface PermissionsLoadSuccess {

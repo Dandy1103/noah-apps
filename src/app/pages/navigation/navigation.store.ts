@@ -5,7 +5,7 @@ import {
   AppsCatalogApiService,
   type ManagedSystem,
   type NavGroupRecord,
-} from './apps-catalog-api.service';
+} from '../../core/apps-catalog-api.service';
 import { NavigationApiService } from './navigation-api.service';
 import type {
   DraftGroup,

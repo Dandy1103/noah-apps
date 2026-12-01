@@ -95,7 +95,7 @@ async function registerRemote(repo, label) {
 }
 
 function registerApp(repo, label) {
-  const storePath = join(appsRoot, 'src', 'app', 'core', 'systems.store.ts');
+  const storePath = join(appsRoot, 'src', 'app', 'pages', 'systems', 'systems.store.ts');
   const text = readFileSync(storePath, 'utf8');
   if (text.includes(`repo: '${repo}'`)) return;
   const line = `  { name: '${label}', repo: '${repo}', url: '', audience: '尚未開放', online: false },\n`;
