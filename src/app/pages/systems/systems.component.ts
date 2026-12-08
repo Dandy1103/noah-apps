@@ -1,8 +1,11 @@
 import {
   NoahPageHeadingComponent,
   NoahButtonComponent,
+  NoahFloatingActionsComponent,
   NoahInputComponent,
+  NoahReadonlyFieldComponent,
   NoahSelectComponent,
+  NoahStatusLineComponent,
   type NoahSelectOption,
 } from '@dandy1103/ui';
 import { Component, inject } from '@angular/core';
@@ -13,7 +16,15 @@ import { SystemsStore } from './systems.store';
 @Component({
   selector: 'app-systems',
   standalone: true,
-  imports: [NoahPageHeadingComponent, NoahButtonComponent, NoahInputComponent, NoahSelectComponent],
+  imports: [
+    NoahPageHeadingComponent,
+    NoahButtonComponent,
+    NoahFloatingActionsComponent,
+    NoahInputComponent,
+    NoahReadonlyFieldComponent,
+    NoahSelectComponent,
+    NoahStatusLineComponent,
+  ],
   providers: [SystemsStore],
   templateUrl: './systems.component.html',
 })

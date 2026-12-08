@@ -1,9 +1,15 @@
 import {
   NoahPageHeadingComponent,
   NoahButtonComponent,
+  NoahFloatingActionsComponent,
+  NoahIconButtonComponent,
   NoahInputComponent,
+  NoahSelectComponent,
+  NoahStatusLineComponent,
   NoahTableComponent,
+  NoahTableHeaderComponent,
 } from '@dandy1103/ui';
+import type { NoahTableHeader } from '@dandy1103/ui';
 import {
   afterNextRender,
   Component,
@@ -34,7 +40,17 @@ type PointerDrag = PointerTarget & { id: number; startX: number; startY: number;
   selector: 'app-navigation',
   standalone: true,
   host: { '[class.noah-has-floating-actions]': 'isReady()' },
-  imports: [NoahPageHeadingComponent, NoahButtonComponent, NoahInputComponent, NoahTableComponent],
+  imports: [
+    NoahPageHeadingComponent,
+    NoahButtonComponent,
+    NoahFloatingActionsComponent,
+    NoahIconButtonComponent,
+    NoahInputComponent,
+    NoahSelectComponent,
+    NoahStatusLineComponent,
+    NoahTableComponent,
+    NoahTableHeaderComponent,
+  ],
   providers: [NavigationStore],
   templateUrl: './navigation.component.html',
 })
@@ -55,7 +71,7 @@ export class NavigationComponent {
   readonly selectedKey = this.navigation.selectedKey;
   readonly availableSystemOptions = this.navigation.availableSystemOptions;
   readonly activeFieldKey = computed(() => this.activeEdit()?.field.key ?? null);
-  readonly isGroupPickerOpen = signal(false);
+  readonly groupToAdd = signal('');
 
   get portalHome(): string {
     return '/portal';
@@ -71,6 +87,16 @@ export class NavigationComponent {
 
   selected(): DraftGroup | null {
     return this.navigation.selectedNavigationGroup();
+  }
+
+  linkHeaders(): NoahTableHeader[] {
+    if (!this.isEditing()) return ['連結名稱', '路徑'];
+    return [
+      { label: '排序', srOnly: true },
+      '連結名稱',
+      '路徑',
+      { label: '操作', srOnly: true },
+    ];
   }
 
   handleNavigationPrimaryAction(): void {
@@ -106,7 +132,6 @@ export class NavigationComponent {
   selectNavigationGroup(key: number): void {
     if (!this.navigation.selectNavigationGroup(key)) return;
     this.activeEdit.set(null);
-    this.closeGroupPicker();
   }
 
   activateField(field: DraftSection | DraftLink): void {
@@ -141,14 +166,13 @@ export class NavigationComponent {
     afterNextRender(() => {
       if (!this.isEditing() || this.activeFieldKey() !== null || this.isSaving()) return;
       this.host.nativeElement.querySelector<HTMLButtonElement>(
-        `button[data-inline-editor="${key}"]`,
+        `[data-inline-editor="${key}"] button`,
       )?.focus();
     }, { injector: this.injector });
   }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    this.closeGroupPicker();
     const active = this.activeFieldKey();
     if (active === null || this.isSaving()) return;
 
@@ -161,16 +185,9 @@ export class NavigationComponent {
     if (!staysOpen) this.activeEdit.set(null);
   }
 
-  closeGroupPicker(): void {
-    this.isGroupPickerOpen.set(false);
-  }
-
-  toggleGroupPicker(): void {
-    this.isGroupPickerOpen.update((open) => !open);
-  }
-
-  addNavigationGroup(app: string): void {
-    this.closeGroupPicker();
+  addNavigationGroupFromSelect(app: string): void {
+    this.groupToAdd.set('');
+    if (!app) return;
     const section = this.navigation.addNavigationGroup(app);
     if (section) this.activateField(section);
   }
@@ -196,7 +213,6 @@ export class NavigationComponent {
 
   removeNavigationLink(section: DraftSection, index: number): void {
     if (section.links[index]?.key === this.activeFieldKey()) this.activeEdit.set(null);
-    this.closeGroupPicker();
     this.navigation.removeNavigationLink(section, index);
   }
 
@@ -230,10 +246,6 @@ export class NavigationComponent {
 
   startGroupPointer(index: number, event: PointerEvent): void {
     this.startPointer(event, { kind: 'group', index });
-  }
-
-  stopGroupPickerPropagation(event: Event): void {
-    event.stopPropagation();
   }
 
   stopLinkPointerPropagation(event: Event): void {
@@ -336,7 +348,7 @@ export class NavigationComponent {
     for (const motion of this.motions.values()) motion.cancel();
     this.motions.clear();
     this.activeEdit.set(null);
-    this.closeGroupPicker();
+    this.groupToAdd.set('');
   }
 
   private startPointer(event: PointerEvent, target: PointerTarget): void {
@@ -350,7 +362,6 @@ export class NavigationComponent {
     const dy = event.clientY - pointer.startY;
     if (dx * dx + dy * dy < 9) return false;
     pointer.moved = true;
-    this.closeGroupPicker();
     try {
       this.host.nativeElement.setPointerCapture(pointer.id);
     } catch {
