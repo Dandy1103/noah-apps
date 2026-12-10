@@ -9,6 +9,7 @@
     "new-app": "node scripts/new-app.mjs"
   },
   "dependencies": {
+    "@angular-architects/native-federation": "22.3.1",
     "@angular/animations": "^22.3.3",
     "@angular/build": "^22.3.1",
     "@angular/common": "^22.3.3",
@@ -18,7 +19,8 @@
     "@angular/platform-browser": "^22.3.3",
     "@angular/platform-browser-dynamic": "^22.3.3",
     "@angular/router": "^22.3.3",
-    "@dandy1103/ui": "0.1.11",
+    "@dandy1103/common": "22.0.0",
+    "@dandy1103/ui": "22.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "^0.16.4"
