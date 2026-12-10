@@ -1,0 +1,44 @@
+<noah-page-heading title="系統清單" [breadcrumbs]="[{ label: '首頁', href: portalHome }, { label: '系統清單' }]" />
+<noah-status-line>{{ status() }}</noah-status-line>
+@if (canEdit()) {
+  <noah-floating-actions>
+    <noah-button [message]="isEditing() ? '儲存' : '編輯'"
+      (click)="handleSystemsPrimaryAction()" [disabled]="isSaving()" />
+    @if (isEditing()) {
+      <noah-button message="取消" variant="secondary" (click)="cancelSystemsEdit()" [disabled]="isSaving()" />
+    }
+  </noah-floating-actions>
+}
+<ul class="u-list-none u-flex u-flex-col u-gap-sm" [class.noah-has-floating-actions]="canEdit()">
+  @for (app of displayedSystems; track app.repo) {
+    <li class="noah-panel" [class.noah-panel--accent]="app.online">
+      <h2 class="u-m-0 u-mb-md u-text-lg">
+        {{ app.repo === 'noah-portal' ? '首頁' : app.name.trim() }}
+        <span class="u-text-secondary u-text-sm" lang="en">{{ englishSystemName(app.repo) }}</span>
+      </h2>
+      <div class="u-bar-grid" [attr.inert]="isSaving() ? '' : null">
+        @if (isEditing()) {
+          <noah-input class="u-col-span-3" label="系統名稱" [value]="app.name" (input)="updateSystemName(app, $event)" />
+        } @else {
+          <noah-readonly-field class="u-col-span-3" label="系統名稱" [value]="app.name" [title]="app.name" />
+        }
+        @if (isEditing()) {
+          <noah-input class="u-col-span-7" label="網址" [value]="app.url" (input)="updateSystemUrl(app, $event)" placeholder="還沒有網址" />
+        } @else {
+          <noah-readonly-field class="u-col-span-7" label="網址" [value]="app.url || '還沒有網址'" [title]="app.url" />
+        }
+        @if (isEditing()) {
+          <noah-select class="u-col-span-2" label="上線狀態"
+            [options]="statusOptions" [value]="app.online ? 'true' : 'false'"
+            (valueChange)="updateSystemOnline(app, $event)" />
+        } @else {
+          <noah-readonly-field
+            class="u-col-span-2"
+            label="上線狀態"
+            [value]="app.online ? '上線' : '未開'"
+            [valueTone]="app.online ? 'brand' : 'secondary'" />
+        }
+      </div>
+    </li>
+  }
+</ul>

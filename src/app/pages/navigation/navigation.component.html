@@ -1,0 +1,170 @@
+<noah-page-heading title="導覽" [breadcrumbs]="[{ label: '首頁', href: portalHome }, { label: '導覽' }]" />
+
+<noah-status-line>{{ status() }}</noah-status-line>
+@if (isReady()) {
+  <noah-floating-actions>
+    <noah-button [message]="isEditing() ? '儲存' : '編輯'"
+      (click)="handleNavigationPrimaryAction()" [disabled]="isSaving()" />
+    @if (isEditing()) {
+      <noah-button message="取消" variant="secondary" (click)="cancelNavigationEdit()" [disabled]="isSaving()" />
+    }
+  </noah-floating-actions>
+
+  <div class="u-grid-cols-rail" [class.u-cursor-grabbing]="hasHoldingItem()" [attr.inert]="isSaving() ? '' : null">
+    <aside class="noah-panel" data-outline-nav aria-labelledby="navigation-groups-title">
+      <h2 id="navigation-groups-title" class="u-m-0 u-mb-md u-text-md u-break-anywhere">導覽群組</h2>
+      <ol class="u-list-none u-grid u-gap-xs" [class.u-rail-row]="true">
+        @for (group of groups; track group.key; let index = $index) {
+          <li [attr.data-order-index]="index" [attr.data-flip-key]="group.key">
+            <noah-button
+              class="u-w-full"
+              variant="ghost"
+              [message]="navigationGroupName(group)"
+              [ariaPressed]="group.key === selectedKey()"
+              [class.u-cursor-grab]="isEditing()"
+              [class.u-cursor-grabbing]="holdingGroup(index)"
+              [class.u-select-none]="isEditing()"
+              [class.u-touch-none]="isEditing()"
+              [class.u-bg-selected]="holdingGroup(index)"
+              aria-controls="navigation-group-detail"
+              (click)="selectNavigationGroup(group.key)"
+              (pointerdown)="startGroupPointer(index, $event)" />
+          </li>
+        } @empty {
+          <li class="u-m-0 u-p-sm u-text-secondary u-text-sm">目前沒有群組。</li>
+        }
+      </ol>
+      @if (isEditing() && availableSystemOptions().length) {
+        <noah-select
+          class="u-mt-md u-w-full"
+          label="新增群組"
+          placeholder="選擇系統"
+          [options]="availableSystemOptions()"
+          [value]="groupToAdd()"
+          [disabled]="isSaving()"
+          (valueChange)="addNavigationGroupFromSelect($event)" />
+      }
+    </aside>
+
+    <section class="noah-panel" data-outline-panel id="navigation-group-detail" aria-labelledby="navigation-group-title">
+      @if (selected(); as group) {
+        <header class="u-flex u-flex-wrap u-items-center u-justify-between u-gap-sm u-mb-md">
+          <h2 id="navigation-group-title" class="u-m-0 u-text-lg u-break-anywhere">{{ navigationGroupName(group) }}</h2>
+          @if (isEditing()) {
+            <noah-button message="新增分組" variant="secondary" size="small" data-opens-inline-editor (click)="addNavigationSection(group)" />
+          }
+        </header>
+
+        @for (section of group.sections; track section.key; let sectionIndex = $index) {
+          <section
+            class="u-mt-lg u-pt-md"
+            data-outline-section
+            [attr.aria-labelledby]="'navigation-section-' + section.key"
+            [attr.data-section-index]="sectionIndex"
+            [attr.data-flip-key]="section.key"
+            [class.u-bg-selected]="holdingSection(sectionIndex)">
+            <div class="u-flex u-flex-wrap u-items-center u-justify-between u-gap-sm u-mb-sm">
+              <div class="u-flex u-flex-1 u-basis-40 u-items-center u-gap-sm u-min-w-0">
+                @if (isEditing()) {
+                  <noah-icon-button
+                    icon="drag"
+                    label="拖曳排序分組"
+                    (pointerdown)="startSectionPointer(group, sectionIndex, $event)" />
+                }
+                <h3 class="u-flex-1 u-basis-48 u-min-w-0 u-m-0 u-text-sm u-break-anywhere" [class.u-sr-only]="activeFieldKey() === section.key" [id]="'navigation-section-' + section.key">
+                  @if (isEditing() && activeFieldKey() !== section.key) {
+                    <noah-button
+                      variant="ghost"
+                      size="small"
+                      [attr.data-inline-editor]="section.key"
+                      [message]="section.title || '未命名分組'"
+                      (click)="activateField(section)" />
+                  } @else {
+                    {{ section.title || '未命名分組' }}
+                  }
+                </h3>
+                @if (isEditing() && activeFieldKey() === section.key) {
+                  <noah-input #activeField class="u-flex-1 u-basis-48 u-min-w-0 u-max-w-24rem" label="分組名稱" [value]="section.title"
+                    [attr.data-inline-editor]="section.key"
+                    (input)="updateSectionTitle(section, $event)"
+                    (keydown.enter)="finishInlineEdit($event)" (keydown.escape)="finishInlineEdit($event)" />
+                }
+              </div>
+              @if (isEditing()) {
+                <noah-button title="刪除分組" message="刪除分組" variant="danger"
+                  (click)="removeNavigationSection(group, sectionIndex)" />
+              }
+            </div>
+
+            @if (section.links.length) {
+              <noah-table
+                data-outline-links
+                [ariaLabelledby]="'navigation-section-' + section.key">
+                <noah-table-header [columns]="linkHeaders()" />
+                <tbody>
+                    @for (link of section.links; track link.key; let linkIndex = $index) {
+                      <tr
+                        [attr.data-link-index]="linkIndex"
+                        [attr.data-section-key]="section.key"
+                        [attr.data-flip-key]="link.key"
+                        [attr.data-inline-editor]="link.key"
+                        [class.u-bg-selected]="holdingLink(section.key, linkIndex) || activeFieldKey() === link.key"
+                        [class.u-cursor-pointer]="isEditing()"
+                        (click)="activateField(link)">
+                        @if (isEditing()) {
+                          <td>
+                            <noah-icon-button
+                              icon="drag"
+                              [label]="'拖曳排序：' + (link.label || '未命名連結')"
+                              (pointerdown)="startLinkPointer(section, linkIndex, $event)"
+                              (click)="stopLinkPointerPropagation($event)" />
+                          </td>
+                        }
+                        <td>
+                          @if (activeFieldKey() === link.key) {
+                            <noah-input #activeField ariaLabel="連結名稱" [value]="link.label"
+                              (input)="updateLinkLabel(link, $event)"
+                              (keydown.enter)="finishInlineEdit($event)" (keydown.escape)="finishInlineEdit($event)" />
+                          } @else {
+                            {{ link.label || '未命名連結' }}
+                          }
+                        </td>
+                        <td class="u-text-secondary">
+                          @if (activeFieldKey() === link.key) {
+                            <noah-input ariaLabel="路徑" [value]="link.path"
+                              (input)="updateLinkPath(link, $event)"
+                              (keydown.enter)="finishInlineEdit($event)" (keydown.escape)="finishInlineEdit($event)" />
+                          } @else {
+                            {{ link.path || '—' }}
+                          }
+                        </td>
+                        @if (isEditing()) {
+                          <td>
+                            <noah-button title="刪除連結" message="刪除連結" variant="danger"
+                              (click)="removeNavigationLinkFromRow($event, section, linkIndex)" />
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+              </noah-table>
+            } @else {
+              <p class="u-m-0 u-p-sm u-text-secondary u-text-sm">此分組沒有連結。</p>
+            }
+
+            @if (isEditing()) {
+              <div class="u-mt-sm">
+                <noah-button message="新增連結" variant="secondary" size="small" data-opens-inline-editor (click)="addNavigationLink(section)" />
+              </div>
+            }
+          </section>
+        } @empty {
+          <p class="u-m-0 u-p-sm u-text-secondary u-text-sm">此群組沒有分組。</p>
+        }
+      } @else {
+        <h2 id="navigation-group-title" class="u-m-0 u-mb-md">群組內容</h2>
+        <p class="u-m-0 u-p-sm u-text-secondary u-text-sm">選取群組後可查看分組和連結。</p>
+      }
+    </section>
+  </div>
+}

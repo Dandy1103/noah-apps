@@ -1,24 +1,19 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { createSessionCheck } from '@dandy1103/common';
-
-const signedIn = createSessionCheck({ redirectOnNetworkError: true, requestOptions: {} });
+import { Component, ElementRef, inject, ViewChild } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { AppsSessionService } from './apps-session.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [RouterOutlet],
   templateUrl: './app.component.html',
+  styleUrl: './app.component.scss',
 })
 export class AppComponent {
-  readonly shellReady = signal(false);
-
-  constructor() {
-    void this.open();
-  }
-
-  private async open(): Promise<void> {
-    if (!await signedIn()) return;
-    this.shellReady.set(true);
+  readonly session = inject(AppsSessionService);
+  readonly router = inject(Router);
+  @ViewChild('signInDialog')
+  set signInDialog(dialog: ElementRef<HTMLDialogElement> | undefined) {
+    if (dialog && !dialog.nativeElement.open) dialog.nativeElement.showModal();
   }
 }
