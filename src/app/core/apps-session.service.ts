@@ -45,12 +45,6 @@ export class AppsSessionService {
     }
   }
 
-  signInUrl(path: string): string {
-    const pathname = path.split(/[?#]/, 1)[0].replace(/^\/apps(?=\/|$)/, '');
-    const section = pathname === '/navigation' ? 'navigation' : pathname === '/permissions' ? 'permissions' : 'systems';
-    return `${this.authOrigin}/api/apps/login?section=${section}`;
-  }
-
   async write(path: string, init: RequestInit): Promise<Response> {
     const response = await fetch(`${this.authOrigin}${path}`, {
       ...init,

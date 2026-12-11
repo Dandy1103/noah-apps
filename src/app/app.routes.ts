@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
-import { Router, type ResolveFn, type Routes } from '@angular/router';
+import { type ResolveFn, type Routes } from '@angular/router';
 import { createNoahRemoteRoutes } from '@dandy1103/ui';
-import { createSessionCheck } from '@dandy1103/common';
+import { createSessionCheck,sendToLogin } from '@dandy1103/common';
 import { AppsSessionService, type AppsPermission } from './core/apps-session.service';
 import { NavigationComponent } from './pages/navigation/navigation.component';
 import { SystemsComponent } from './pages/systems/systems.component';
@@ -28,13 +28,12 @@ const routes: Routes = [
 
 export const remoteRoutes = createNoahRemoteRoutes(routes, () => {
   const session = inject(AppsSessionService);
-  const router = inject(Router);
   return {
     state: session.state,
     loadingMessage: '正在確認登入狀態…',
     forbiddenMessage: '你的帳號沒有應用管理權限。請聯絡管理員確認。',
     errorMessage: '應用管理載入失敗。',
-    signIn: () => { location.assign(session.signInUrl(router.url)); },
+    signIn: sendToLogin,
     retry: () => { void session.load(); },
   };
 });

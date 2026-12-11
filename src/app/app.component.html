@@ -6,7 +6,7 @@
   } @else if (session.state() === 'login') {
     <dialog #signInDialog class="sign-in-dialog" aria-labelledby="sign-in-title" (cancel)="$event.preventDefault()">
       <h1 id="sign-in-title">登入逾時請重新登入</h1>
-      <a class="sign-in-action" [href]="session.signInUrl(router.url)" autofocus>重新登入</a>
+      <button type="button" class="app-button" (click)="signIn()" autofocus>重新登入</button>
     </dialog>
   } @else {
     <main class="workspace">
